@@ -8,6 +8,8 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 1px 5px #0003;z-index:
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:6px 6px 0 42px}
 .days button{border:0;border-left:1px solid #ccc;background:none;font-size:11px;color:#202124;padding:0}
 .days button:last-child{border-right:1px solid #ccc}
+.days button{display:flex;flex-direction:column;align-items:stretch}
+.days small{display:block;white-space:pre-line;font-size:10px;line-height:12px;font-weight:700;color:#5c3c00;padding-bottom:3px}
 .days b{display:block;margin:auto;width:32px;line-height:32px;border-radius:50%;font-size:17px;font-weight:400}
 .days .sat{color:#1967d2}.days .sun{color:#d93025}
 .days .on b{background:#202124;color:#fff}.days .on.sat b{background:#1967d2}.days .on.sun b{background:#d93025}
@@ -146,7 +148,7 @@ function header(){
   const days=el('div','days');h.appendChild(days);
   for(let i=0;i<7;i++){
     const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day ':'')+dayClass(d),WD[toDate(d).getDay()]);
-    b.appendChild(el('b',null,toDate(d).getDate()));
+    b.appendChild(el('b',null,toDate(d).getDate()));if(DUE[d])b.appendChild(el('small',null,DUE[d]));
     b.onclick=()=>{day=d;render()};days.appendChild(b);
   }
 }
@@ -259,7 +261,7 @@ function calendar(main){
   area.onclick=e=>{if(e.target!==area||Date.now()<noClick)return;
     const s=Math.min(1380,Math.floor(((e.clientY-area.getBoundingClientRect().top)/PX+from)*2)*30);
     edit(null,{type:'book',date:week[column(e)],s,e:s+30})};
-  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due',DUE[d]);c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
+  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due');c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
   // 空き・不在：同じ内容が続く日は1つにまとめる（終日を下に敷く）
   const done=new Set();
   shown.filter(v=>v.type!=='book').sort((a,b)=>(b.e-b.s)-(a.e-a.s)||a.date.localeCompare(b.date)).forEach(v=>{
