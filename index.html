@@ -27,6 +27,9 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 1px 5px #0003;z-index:
 .drag{box-shadow:0 4px 14px #0006;opacity:.85;z-index:4!important}
 .due{position:absolute;top:0;bottom:0;display:flex;align-items:flex-start;padding-top:24px;justify-content:center;text-align:center;white-space:pre-line;background:#fdd663;color:#5c3c00;font-size:11px;font-weight:700;pointer-events:none}
 .days .due-day{background:#fdd663}
+.days .due-day.grad,.due.grad{background:#c9a0f5}
+.days .due-day.grad small{color:#2e0a5c}
+.days .due-day.sat.grad,.days .due-day.grad .sat{color:#0b3d91}
 .bg.free{background:#ceead6;color:#0d652d}.bg.away{background:#dadce0;color:#202124}
 .ev{position:absolute;z-index:3;border-radius:6px;border:1px solid #fff;font-size:11px;line-height:1.2;padding:1px 2px;overflow:hidden;cursor:pointer;color:#202124;word-break:break-all}
 .card{border:1px solid #e3e3e3;border-radius:10px;padding:10px;margin:8px;cursor:pointer}small{color:#70757a}
@@ -147,7 +150,7 @@ function header(){
   btn('次の週 ›',()=>shiftDays(7));
   const days=el('div','days');h.appendChild(days);
   for(let i=0;i<7;i++){
-    const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day ':'')+dayClass(d),WD[toDate(d).getDay()]);
+    const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day '+(DUE[d].startsWith('修論')?'grad ':''):'')+dayClass(d),WD[toDate(d).getDay()]);
     b.appendChild(el('b',null,toDate(d).getDate()));if(DUE[d])b.appendChild(el('small',null,DUE[d]));
     b.onclick=()=>{day=d;render()};days.appendChild(b);
   }
@@ -261,7 +264,7 @@ function calendar(main){
   area.onclick=e=>{if(e.target!==area||Date.now()<noClick)return;
     const s=Math.min(1380,Math.floor(((e.clientY-area.getBoundingClientRect().top)/PX+from)*2)*30);
     edit(null,{type:'book',date:week[column(e)],s,e:s+30})};
-  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due');c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
+  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due'+(DUE[d].startsWith('修論')?' grad':''));c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
   // 空き・不在：同じ内容が続く日は1つにまとめる（終日を下に敷く）
   const done=new Set();
   shown.filter(v=>v.type!=='book').sort((a,b)=>(b.e-b.s)-(a.e-a.s)||a.date.localeCompare(b.date)).forEach(v=>{
