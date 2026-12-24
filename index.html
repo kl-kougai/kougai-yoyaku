@@ -52,6 +52,24 @@ input,select{box-sizing:border-box;min-width:0;max-width:100%}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-height:42px}.two{display:flex;gap:8px}.two label{flex:1;min-width:0}
 .warn{color:#b3261e;font-size:12px}
 [hidden]{display:none!important}
+.bar .seg{display:flex;flex:none;border:1px solid #ccc;border-radius:8px;overflow:hidden}.bar .seg button{border:0;border-radius:0;padding:6px 9px}.bar .seg .on{background:#1a73e8;color:#fff}
+.bar button{white-space:nowrap}.bar>button{padding:6px 8px}.bar b{white-space:nowrap}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 4px}
+.month .wd{text-align:center;font-size:11px;padding:4px 0}
+.month .cell{border:0;border-top:1px solid #ccc;border-left:1px solid #ccc;background:#fff;min-height:84px;padding:1px;display:flex;flex-direction:column;align-items:stretch;gap:1px;overflow:hidden;font-family:inherit;color:#202124}
+.month .cell:nth-child(7n){border-right:1px solid #ccc}
+.month .cell>b{font-size:13px;font-weight:400;align-self:center;min-width:22px;line-height:20px;border-radius:11px}
+.month .cell.today>b{background:#202124;color:#fff}
+.month .cell span{font-size:10px;line-height:13px;border-radius:3px;white-space:nowrap;overflow:hidden;text-align:center}
+.month .cell .md{white-space:normal;word-break:break-all;background:#fdd663;color:#5c3c00;font-weight:700}.month .cell .md.grad{background:#c9a0f5;color:#2e0a5c}
+.month .cell .ma{background:#dadce0;font-weight:700}
+.month .cell.off{background:#fafafa}.month .cell.off>b{opacity:.3}
+.month .sat{color:#1967d2}.month .sun{color:#d93025}
+@media (orientation:landscape) and (max-height:500px){
+ body{padding-bottom:60px}header{padding:4px 8px}.days{margin-top:2px}.bar button{padding:3px 8px}.days b{line-height:20px;width:20px;font-size:13px}.days small{font-size:9px;line-height:10px;padding-bottom:1px}#grid{margin-top:8px}
+ nav button{padding:8px}.fab{width:46px;height:46px;font-size:22px;border-radius:13px}#plus{bottom:46px;right:12px}#mic{bottom:46px;right:66px}#undo{bottom:46px;padding:9px 14px}
+ .month .cell{min-height:62px}
+}
 </style></head><body>
 <header id="head"></header>
 <main id="main"></main>
@@ -62,7 +80,11 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;displa
 <dialog id="dlg"></dialog>
 <script>
 const API='https://script.google.com/macros/s/AKfycbwmm6Qqvxp0F7hazvraNJdH19uZpq-Py3NdE1vdMFwtnMts2gLqDoMfdTSu4gUoXCzI/exec'; // Apps Scriptのウェブアプリのリンクを入れる
-const PX=72, WD='日月火水木金土';
+const WD='日月火水木金土';
+// スマホを横向きにしたら、拡大せずに14日分を出し、1時間の高さも縮める
+const WIDE=matchMedia('(orientation:landscape) and (max-height:500px)');
+let PX=72, N=7, unit='week', month='';
+const fit=()=>{N=WIDE.matches?14:7;PX=WIDE.matches?36:72};fit();
 const LABEL={book:'対応の予約',free:'先生の空き時間',away:'先生の対応不可',due:'締め切り・発表日'};
 const COLORS=['#aecbfa','#f6aea9','#a8dab5','#d7aefb','#fdcf8c','#fdcfe8','#a1e4db','#e6e08a','#c5cae9','#bcaaa4','#ffccbc','#b3e5fc'];
 const $=s=>document.querySelector(s);
@@ -165,19 +187,52 @@ function render(){
   $('#plus').hidden=$('#mic').hidden=view==='mem';
   header();
   const main=$('#main');main.textContent='';
-  if(view==='cal')calendar(main);else if(view==='list')list(main);else members(main);
+  if(view==='cal')(unit==='month'?monthView:calendar)(main);else if(view==='list')list(main);else members(main);
+}
+// 週／月の切り替え
+function toggle(bar){
+  const s=el('span','seg');bar.appendChild(s);
+  [['week','週'],['month','月']].forEach(([k,t])=>{const b=el('button',unit===k?'on':'',t);b.onclick=()=>{
+    if(unit===k)return;
+    // 月→週では、見ていた月の週を出す
+    if(k==='month')month=addDays(first,3).slice(0,7);
+    else if(day.slice(0,7)!==month){day=later(month+'-01',START);first=later(monday(day),START)}
+    unit=k;render();scrollTo(0,0)};s.appendChild(b)});
+}
+const addMonth=(m,n)=>{const d=toDate(m+'-01');d.setMonth(d.getMonth()+n);return iso(d).slice(0,7)};
+function shiftMonth(n){month=later(addMonth(month,n),START.slice(0,7));render()}
+function monthView(main){
+  const grid=el('div','month');main.appendChild(grid);
+  ['月','火','水','木','金','土','日'].forEach((w,i)=>grid.appendChild(el('div','wd'+(i===5?' sat':i===6?' sun':''),w)));
+  const today=iso(new Date()), from=monday(later(month+'-01',START)), end=addMonth(month,1)+'-01';
+  for(let d=from,i=0;d<end||i%7;d=addDays(d,1),i++){
+    const off=d.slice(0,7)!==month||d<START;
+    const c=el('button','cell'+(off?' off':'')+(d===today?' today':''));grid.appendChild(c);
+    c.appendChild(el('b',dayClass(d),toDate(d).getDate()));
+    if(off){c.disabled=true;continue}
+    const on=data.events.filter(v=>v.date===d);
+    if(DUE[d])c.appendChild(el('span','md'+(GRAD[d]?' grad':''),DUE[d]));
+    on.filter(v=>v.type==='away').sort((a,b)=>a.s-b.s).forEach(v=>c.appendChild(el('span','ma',allDay(v)?'不可':'不可'+Math.floor(v.s/60)+'-'+Math.ceil(v.e/60))));
+    const books=on.filter(v=>v.type==='book').sort((a,b)=>a.s-b.s);
+    books.slice(0,3).forEach(v=>{const x=el('span',null,v.who);x.style.background=color(v.who);c.appendChild(x)});
+    if(books.length>3)c.appendChild(el('span',null,'ほか'+(books.length-3)+'件'));
+    c.onclick=()=>{if(Date.now()<noClick)return;unit='week';day=d;first=later(monday(d),START);render();scrollTo(0,0)};
+  }
 }
 function header(){
   const h=$('#head');h.textContent='';
   if(view!=='cal'){h.appendChild(el('b',null,view==='list'?'これからの予約':'メンバー（'+data.members.length+'人）'));return}
   const bar=el('div','bar');h.appendChild(bar);
   const btn=(t,f)=>{const b=el('button',null,t);b.onclick=f;bar.appendChild(b)};
-  btn('‹ 前の週',()=>shiftDays(-7));
-  bar.appendChild(el('b',null,toDate(addDays(first,3)).getFullYear()+'年'+(toDate(addDays(first,3)).getMonth()+1)+'月'));
-  btn('今日',()=>{day=later(iso(new Date()),START);first=later(monday(day),START);render()});
-  btn('次の週 ›',()=>shiftDays(7));
-  const days=el('div','days');h.appendChild(days);
-  for(let i=0;i<7;i++){
+  const m=unit==='month', title=m?month:addDays(first,3).slice(0,7);
+  btn(m?'‹ 前の月':'‹ 前の週',()=>m?shiftMonth(-1):shiftDays(-7));
+  bar.appendChild(el('b',null,title.slice(0,4)+'年'+(+title.slice(5))+'月'));
+  toggle(bar);
+  btn('今日',()=>{day=later(iso(new Date()),START);first=later(monday(day),START);month=day.slice(0,7);render()});
+  btn(m?'次の月 ›':'次の週 ›',()=>m?shiftMonth(1):shiftDays(7));
+  if(m)return;
+  const days=el('div','days');days.style.gridTemplateColumns='repeat('+N+',minmax(0,1fr))';h.appendChild(days);
+  for(let i=0;i<N;i++){
     const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day '+(GRAD[d]?'grad ':''):'')+dayClass(d),WD[toDate(d).getDay()]);
     b.appendChild(el('b',null,toDate(d).getDate()));if(DUE[d])b.appendChild(el('small',null,DUE[d]));
     b.onclick=()=>{day=d;render()};days.appendChild(b);
@@ -233,7 +288,7 @@ function draggable(node,items,week,cells,from,to){
     // 終日は画面に出ている時間（8時〜21時など）を端にする
     const s0=whole?from*60:v.s, e0=whole?to*60:v.e;
     let mode=!book?null:y-r.top<=ey?'top':r.bottom-y<=eb?'bottom':'move';
-    const colW=$('#area').clientWidth/7, left0=node.offsetLeft, width0=node.offsetWidth, base=parseFloat(node.dataset.top), h0=node.offsetHeight;
+    const colW=$('#area').clientWidth/N, left0=node.offsetLeft, width0=node.offsetWidth, base=parseFloat(node.dataset.top), h0=node.offsetHeight;
     let s=s0,e=e0,a=d0,b=d1,px=x,py=pageY,cy=y;
     node.classList.add('drag');
     const tag=el('b');tag.style.cssText='position:absolute;left:0;top:'+Math.max(0,pageY-scrollY-r.top-44)+'px;background:#202124;color:#fff;font-size:11px;padding:2px 4px;z-index:5;white-space:pre';node.appendChild(tag);
@@ -285,9 +340,9 @@ function draggable(node,items,week,cells,from,to){
 }
 function shiftDays(n){const next=later(addDays(first,n),START);day=later(addDays(day,toDate(next)-toDate(first)?Math.round((toDate(next)-toDate(first))/864e5):0),START);first=next;render()}
 // 保存した日が画面の外なら、その週を表示する
-function show(d){day=later(d,START);if(d<first||d>addDays(first,6))first=later(monday(d),START)}
+function show(d){day=later(d,START);if(d<first||d>addDays(first,N-1))first=later(monday(d),START)}
 function calendar(main){
-  const week=[0,1,2,3,4,5,6].map(i=>addDays(first,i));
+  const week=Array.from({length:N},(_,i)=>addDays(first,i));
   const shown=data.events.filter(v=>week.includes(v.date));
   const timed=shown.filter(v=>!allDay(v));
   const from=Math.min(10,...timed.map(v=>Math.floor(v.s/60))), to=Math.max(23,...timed.map(v=>Math.ceil(v.e/60)));
@@ -295,34 +350,34 @@ function calendar(main){
   const grid=el('div');grid.id='grid';grid.style.height=(to-from)*PX+'px';main.appendChild(grid);
   for(let h=from;h<=to;h++){const line=el('div','h');line.style.top=(h-from)*PX+'px';line.appendChild(el('span',null,h+':00'));grid.appendChild(line)}
   const area=el('div');area.id='area';grid.appendChild(area);
-  const column=e=>Math.max(0,Math.min(6,Math.floor((e.clientX-area.getBoundingClientRect().left)/area.clientWidth*7)));
+  const column=e=>Math.max(0,Math.min(N-1,Math.floor((e.clientX-area.getBoundingClientRect().left)/area.clientWidth*N)));
   area.onclick=e=>{if(e.target!==area||Date.now()<noClick)return;
     const s=Math.min(1380,Math.floor(((e.clientY-area.getBoundingClientRect().top)/PX+from)*2)*30);
     edit(null,{type:'book',date:week[column(e)],s,e:s+30})};
-  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due'+(GRAD[d]?' grad':''));c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
+  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due'+(GRAD[d]?' grad':''));c.style.left=i*100/N+'%';c.style.width=100/N+'%';area.appendChild(c)});
   // 空き・不在：同じ内容が続く日は1つにまとめる（終日を下に敷く）
   const done=new Set();
   shown.filter(v=>v.type==='away'||v.type==='free').sort((a,b)=>(b.e-b.s)-(a.e-a.s)||a.date.localeCompare(b.date)).forEach(v=>{
     if(done.has(v.id))return;
     const i=week.indexOf(v.date), cells=[v];done.add(v.id);
-    for(let j=i+1;j<7;j++){const n=shown.find(x=>x.date===week[j]&&!done.has(x.id)&&same(x,v));if(!n)break;cells.push(n);done.add(n.id)}
+    for(let j=i+1;j<N;j++){const n=shown.find(x=>x.date===week[j]&&!done.has(x.id)&&same(x,v));if(!n)break;cells.push(n);done.add(n.id)}
     const all=run(v), last=all[all.length-1];
     const top=allDay(v)?0:y(v.s), bottom=allDay(v)?(to-from)*PX:y(v.e);
     const b=el('div','bg '+v.type+(cells.length>1?' wide':''));
     b.appendChild(el('span',null,v.type==='away'?(v.note||'対応不可'):'空き\n'+(all.length>1?md(all[0].date)+'〜'+md(last.date)+'\n':'')+span(v)+(v.note?'\n'+v.note:'')));
     b.style.top=top+'px';b.style.height=bottom-top+'px';
-    b.style.left=i*100/7+'%';b.style.width=cells.length*100/7+'%';
+    b.style.left=i*100/N+'%';b.style.width=cells.length*100/N+'%';
     b.dataset.top=top;draggable(b,all,week,cells,from,to);
     b.onclick=e=>{e.stopPropagation();if(Date.now()<noClick)return;const d=week[column(e)];edit(cells.find(x=>x.date===d)||v)};
     area.appendChild(b);
   });
   week.forEach((d,i)=>{
-    const c=el('div','col');c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c);
+    const c=el('div','col');c.style.left=i*100/N+'%';c.style.width=100/N+'%';area.appendChild(c);
     lanes(shown.filter(v=>v.type==='book'&&v.date===d)).forEach(v=>{
       const b=el('div','ev');
       b.style.top=y(v.s)+'px';b.style.height=Math.max(22,y(v.e)-y(v.s))+'px';
       // 右端の2割は空けて、重ねて予約できるようにする
-      b.style.left=(i+v.lane*.8/v.n)*100/7+'%';b.style.width=.8/v.n*100/7+'%';b.style.background=color(v.who);
+      b.style.left=(i+v.lane*.8/v.n)*100/N+'%';b.style.width=.8/v.n*100/N+'%';b.style.background=color(v.who);
       b.appendChild(el('b',null,v.who));b.appendChild(el('div',null,hm(v.s)));
       if(v.note)b.appendChild(el('div',null,v.note));
       b.dataset.top=y(v.s);draggable(b,[v],week,[v],from,to);
@@ -481,7 +536,7 @@ function voice(){
 }
 // 横に滑らせると、カチカチと1日ずつ動く（上の日付でも予定表でも）
 (()=>{let p=null;
-  const down=e=>{if(data&&view==='cal'&&!$('#dlg').open&&e.isPrimary&&e.button===0)p={id:e.pointerId,x:e.clientX,y:e.clientY,n:0,on:false}};
+  const down=e=>{if(data&&view==='cal'&&!$('#dlg').open&&e.isPrimary&&e.button===0)p={id:e.pointerId,x:e.clientX,y:e.clientY,n:0,on:false,month:unit==='month'}};
   $('#head').addEventListener('pointerdown',down);$('#main').addEventListener('pointerdown',down);
   addEventListener('pointermove',e=>{
     if(!p||e.pointerId!==p.id)return;
@@ -491,6 +546,8 @@ function voice(){
       if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*1.5)return;
       p.on=true;try{document.body.setPointerCapture(p.id)}catch(err){}}
     const step=Math.min(60,Math.max(36,$('#head').clientWidth/9)), n=Math.trunc(dx/step);
+    // 月表示は、1回滑らせるごとに1か月
+    if(p.month){if(!p.n&&Math.abs(dx)>50){p.n=1;shiftMonth(dx<0?1:-1)}return}
     if(n!==p.n){const y=scrollY;shiftDays(p.n-n);scrollTo(0,y);p.n=n;if(navigator.vibrate)navigator.vibrate(8)}
   });
   const end=e=>{if(p&&e.pointerId===p.id){if(p.on)noClick=Date.now()+400;p=null}};
@@ -509,6 +566,7 @@ function start(){
   api('load',[]).then(d=>{data=d;render()}).catch(e=>$('#head').textContent='読み込めませんでした：'+e.message);
 }
 start();
+WIDE.addEventListener('change',()=>{fit();if(data&&!holding){render();scrollTo(0,0)}});
 function refresh(){
   const a=document.activeElement;
   if(!data||waiting||holding||$('#dlg').open||document.hidden||(a&&a.tagName==='INPUT'))return;
