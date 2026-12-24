@@ -117,13 +117,14 @@ async function api(fn,args){
 // 保存は順番に送る
 function send(fn,args,after){
   waiting++;
-  queue=queue.then(()=>api(fn,args)).then(d=>{data=d;render();if(after)after()})
-    .catch(e=>alert('保存できませんでした：'+e.message)).finally(()=>waiting--);
+  queue=queue.then(()=>api(fn,args)).then(d=>{if(waiting===1){data=d;if(!holding){const y=scrollY;render();scrollTo(0,y)}}if(after)after()})
+    .catch(e=>{alert('保存できませんでした：'+e.message);return api('load',[]).then(d=>{data=d;render()}).catch(()=>{})}).finally(()=>waiting--);
 }
 function apply(removeIds,adds){
   const touched=[...removeIds,...adds.map(v=>v.id)];
   const old=data.events.filter(v=>touched.includes(v.id)).map(v=>({...v}));
   const back=[adds.map(v=>v.id).filter(i=>!old.some(v=>v.id===i)),old];
+  data.events=data.events.filter(v=>!touched.includes(v.id)).concat(adds.map(v=>({...v})));render();
   send('apply',[removeIds,adds],()=>{undoOp=back;$('#undo').hidden=false});
 }
 // 先生の予定と合わないときの注意
@@ -198,15 +199,15 @@ function longPress(node,begin){
   node.addEventListener('mousedown',ev=>{if(ev.button===0&&Date.now()-touched>800)start(ev.clientX,ev.clientY,false)});
   node.addEventListener('contextmenu',ev=>ev.preventDefault());
 }
-// items=同じ内容で日が続く予定（予約は1件）。上下の端=時間、左右の端=日数、真ん中=移動
+// items=同じ内容で日が続く予定（予約は1件）。予約は上=開始・下=終了・真ん中=移動。灰色の枠は縦に引くと時間、横に引くと日数
 function draggable(node,items,week,cells,from,to){
   longPress(node,(x,y,pageY)=>{
     const v=items[0], book=v.type==='book', whole=allDay(v), d0=v.date, d1=items[items.length-1].date;
-    const len=items.length, r=node.getBoundingClientRect(), ey=r.height*.25, eb=r.height*.4, ex=Math.min(14,r.width/4);
+    const len=items.length, r=node.getBoundingClientRect(), ey=r.height*.25, eb=r.height*.4;
+    const first=cells[0].date===d0, last=cells[cells.length-1].date===d1;
     // 終日は画面に出ている時間（8時〜21時など）を端にする
     const s0=whole?from*60:v.s, e0=whole?to*60:v.e;
-    const mode=!book&&x-r.left<=ex&&cells[0].date===d0?'left':!book&&r.right-x<=ex&&cells[cells.length-1].date===d1?'right'
-      :y-r.top<=ey?'top':r.bottom-y<=eb?'bottom':'move';
+    let mode=!book?null:y-r.top<=ey?'top':r.bottom-y<=eb?'bottom':'move';
     const colW=$('#area').clientWidth/7, left0=node.offsetLeft, width0=node.offsetWidth, base=parseFloat(node.dataset.top), h0=node.offsetHeight;
     let s=s0,e=e0,a=d0,b=d1,px=x,py=pageY,cy=y;
     node.classList.add('drag');
@@ -215,11 +216,18 @@ function draggable(node,items,week,cells,from,to){
     const draw=()=>{
       const delta=(py-pageY)*60/PX, dd=Math.round((px-x)/colW);
       s=s0;e=e0;a=d0;b=d1;
+      if(mode===null){
+        const mx=px-x,my=py-pageY;
+        if(Math.max(Math.abs(mx),Math.abs(my))>=10){
+          if(Math.abs(mx)>Math.abs(my)){const side=len===1?(mx<0?'left':'right'):(x-r.left<r.width/2?'left':'right');if(side==='left'?first:last)mode=side}
+          else mode=(r.height<150?my<0:y-r.top<r.height/2)?'top':'bottom';
+        }
+      }
       if(mode==='top')s=clamp(snap(s0+delta),0,e0-30);
       else if(mode==='bottom')e=clamp(snap(e0+delta),s0+30,1440);
       else if(mode==='left'){a=addDays(d0,Math.min(dd,len-1));node.style.left=left0+Math.min(dd,len-1)*colW+'px';node.style.width=width0-Math.min(dd,len-1)*colW+'px'}
       else if(mode==='right'){b=addDays(d1,Math.max(dd,1-len));node.style.width=width0+Math.max(dd,1-len)*colW+'px'}
-      else{
+      else if(mode==='move'){
         if(!whole){const d=clamp(snap(delta),-s0,1440-e0);s=s0+d;e=e0+d}
         a=addDays(d0,dd);b=addDays(d1,dd);node.style.left=left0+dd*colW+'px';
       }
@@ -231,7 +239,7 @@ function draggable(node,items,week,cells,from,to){
     };
     draw();
     // 画面の上下の端まで引いたら自動で送る
-    const scroller=setInterval(()=>{const h=$('#head').getBoundingClientRect().bottom;const step=cy<h+30?-14:cy>innerHeight-90?14:0;if(step){const before=scrollY;scrollBy(0,step);if(scrollY!==before){py+=scrollY-before;draw()}}},30);
+    const scroller=setInterval(()=>{if(mode!=='top'&&mode!=='bottom'&&mode!=='move')return;const h=$('#head').getBoundingClientRect().bottom;const step=cy<h+30?-14:cy>innerHeight-90?14:0;if(step){const before=scrollY;scrollBy(0,step);if(scrollY!==before){py+=scrollY-before;draw()}}},30);
     return {
       move(mx,my){px=mx;py=my;cy=my-scrollY;draw()},
       end(save){
