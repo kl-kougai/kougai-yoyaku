@@ -57,7 +57,7 @@ fieldset{border:1px solid #ddd;border-radius:10px;margin:10px 0}.two{display:fle
 <script>
 const API='https://script.google.com/macros/s/AKfycbwmm6Qqvxp0F7hazvraNJdH19uZpq-Py3NdE1vdMFwtnMts2gLqDoMfdTSu4gUoXCzI/exec'; // Apps Scriptのウェブアプリのリンクを入れる
 const PX=72, WD='日月火水木金土';
-const LABEL={book:'対応の予約',free:'先生の空き時間',away:'先生の不在'};
+const LABEL={book:'対応の予約',free:'先生の空き時間',away:'先生の対応不可'};
 const COLORS=['#aecbfa','#f6aea9','#a8dab5','#d7aefb','#fdcf8c','#fdcfe8','#a1e4db','#e6e08a','#c5cae9','#bcaaa4','#ffccbc','#b3e5fc'];
 const $=s=>document.querySelector(s);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -127,9 +127,8 @@ function apply(removeIds,adds){
 function warning(v){
   if(v.type!=='book')return '';
   const same=data.events.filter(x=>x.date===v.date);
-  if(same.some(x=>x.type==='away'&&x.s<v.e&&v.s<x.e))return '⚠ 先生が不在の時間と重なっています';
-  let t=v.s;same.filter(x=>x.type==='free').sort((a,b)=>a.s-b.s).forEach(x=>{if(x.s<=t&&x.e>t)t=x.e});
-  return t>=v.e?'':'⚠ 先生の空き時間として登録されていない時間です';
+  if(same.some(x=>x.type==='away'&&x.s<v.e&&v.s<x.e))return '⚠ 先生が対応不可の時間と重なっています';
+  return '';
 }
 
 function render(){
