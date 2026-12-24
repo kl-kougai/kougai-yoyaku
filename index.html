@@ -122,7 +122,26 @@ function send(fn,args,after){
   queue=queue.then(()=>api(fn,args)).then(d=>{if(waiting===1){data=d;if(!holding){const y=scrollY;render();scrollTo(0,y)}}if(after)after()})
     .catch(e=>{alert('保存できませんでした：'+e.message);return api('load',[]).then(d=>{data=d;render()}).catch(()=>{})}).finally(()=>waiting--);
 }
+// 予約の終了が後ろに伸びたら、重なる後ろの人を長さはそのままでずらす（確認してから）
+function pushLater(removeIds,adds){
+  const changed=new Set([...removeIds,...adds.map(v=>v.id)]), moved=[], notes=[];
+  adds.forEach(v=>{
+    const old=data.events.find(x=>x.id===v.id);
+    if(v.type!=='book'||!old||old.date!==v.date||v.e<=old.e)return;
+    let end=v.e;
+    data.events.filter(x=>x.type==='book'&&x.date===v.date&&!changed.has(x.id)&&x.s>=old.e&&x.e>v.s).sort((a,b)=>a.s-b.s).forEach(x=>{
+      if(x.s>=end)return;
+      const n={...x,s:end,e:end+x.e-x.s};
+      if(n.e>1440){notes.push(x.who+'は24時を超えるため、そのままにします');return}
+      end=n.e;moved.push(n);changed.add(x.id);
+      notes.push(x.who+' '+hm(x.s)+'–'+hm(x.e)+' → '+hm(n.s)+'–'+hm(n.e)+(n.e>1380?'（23時を超えます）':'')+(warning(n)?'（対応不可と重なります）':''));
+    });
+  });
+  if(!notes.length||!confirm('後ろの予約も一緒にずらしますか？\n\n'+notes.join('\n')+'\n\n「キャンセル」なら、ずらさずに保存します'))return adds;
+  return adds.concat(moved);
+}
 function apply(removeIds,adds){
+  adds=pushLater(removeIds,adds);
   const touched=[...removeIds,...adds.map(v=>v.id)];
   const old=data.events.filter(v=>touched.includes(v.id)).map(v=>({...v}));
   const back=[adds.map(v=>v.id).filter(i=>!old.some(v=>v.id===i)),old];
