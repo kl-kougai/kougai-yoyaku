@@ -23,6 +23,9 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 1px 5px #0003;z-index:
 .bg.away span{font-size:17px;font-weight:700}.bg.away.wide span{font-size:28px}
 .bg,.ev{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #main{touch-action:pan-y}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+.ev::after{content:'';position:absolute;left:50%;bottom:3px;width:22px;height:4px;margin-left:-11px;border-radius:2px;background:#0006}
 #head{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .drag{box-shadow:0 4px 14px #0006;opacity:.85;z-index:4!important}
 .due{position:absolute;top:0;bottom:0;display:flex;align-items:flex-start;padding-top:24px;justify-content:center;text-align:center;white-space:pre-line;background:#fdd663;color:#5c3c00;font-size:11px;font-weight:700;pointer-events:none}
@@ -199,11 +202,11 @@ function longPress(node,begin){
 function draggable(node,items,week,cells,from,to){
   longPress(node,(x,y,pageY)=>{
     const v=items[0], book=v.type==='book', whole=allDay(v), d0=v.date, d1=items[items.length-1].date;
-    const len=items.length, r=node.getBoundingClientRect(), ey=Math.min(14,r.height/3), ex=Math.min(14,r.width/4);
+    const len=items.length, r=node.getBoundingClientRect(), ey=r.height*.25, eb=r.height*.4, ex=Math.min(14,r.width/4);
     // 終日は画面に出ている時間（8時〜21時など）を端にする
     const s0=whole?from*60:v.s, e0=whole?to*60:v.e;
     const mode=!book&&x-r.left<=ex&&cells[0].date===d0?'left':!book&&r.right-x<=ex&&cells[cells.length-1].date===d1?'right'
-      :y-r.top<=ey?'top':r.bottom-y<=ey?'bottom':'move';
+      :y-r.top<=ey?'top':r.bottom-y<=eb?'bottom':'move';
     const colW=$('#area').clientWidth/7, left0=node.offsetLeft, width0=node.offsetWidth, base=parseFloat(node.dataset.top), h0=node.offsetHeight;
     let s=s0,e=e0,a=d0,b=d1,px=x,py=pageY,cy=y;
     node.classList.add('drag');
