@@ -9,7 +9,7 @@ header{position:sticky;top:0;background:#fff;box-shadow:0 1px 5px #0003;z-index:
 .days button{border:0;border-left:1px solid #ccc;background:none;font-size:11px;color:#202124;padding:0}
 .days button:last-child{border-right:1px solid #ccc}
 .days button{display:flex;flex-direction:column;align-items:stretch}
-.days small{display:block;white-space:pre-line;font-size:10px;line-height:12px;font-weight:700;color:#5c3c00;padding-bottom:3px}
+.days small{display:block;word-break:break-all;white-space:pre-line;font-size:10px;line-height:12px;font-weight:700;color:#5c3c00;padding-bottom:3px}
 .days b{display:block;margin:auto;width:32px;line-height:32px;border-radius:50%;font-size:17px;font-weight:400}
 .days .sat{color:#1967d2}.days .sun{color:#d93025}
 .days .on b{background:#202124;color:#fff}.days .on.sat b{background:#1967d2}.days .on.sun b{background:#d93025}
@@ -30,6 +30,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text;-webkit-touch-ca
 .drag{box-shadow:0 4px 14px #0006;opacity:.85;z-index:4!important}
 .due{position:absolute;top:0;bottom:0;display:flex;align-items:flex-start;padding-top:24px;justify-content:center;text-align:center;white-space:pre-line;background:#fdd663;color:#5c3c00;font-size:11px;font-weight:700;pointer-events:none}
 .days .due-day{background:#fdd663}
+.duecard{background:#fdd663;cursor:pointer}.duecard.grad{background:#c9a0f5}
 .days .due-day.grad,.due.grad{background:#c9a0f5}
 .days .due-day.grad small{color:#2e0a5c}
 .days .due-day.sat.grad,.days .due-day.grad .sat{color:#0b3d91}
@@ -62,7 +63,7 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;displa
 <script>
 const API='https://script.google.com/macros/s/AKfycbwmm6Qqvxp0F7hazvraNJdH19uZpq-Py3NdE1vdMFwtnMts2gLqDoMfdTSu4gUoXCzI/exec'; // Apps Scriptのウェブアプリのリンクを入れる
 const PX=72, WD='日月火水木金土';
-const LABEL={book:'対応の予約',free:'先生の空き時間',away:'先生の対応不可'};
+const LABEL={book:'対応の予約',free:'先生の空き時間',away:'先生の対応不可',due:'締め切り・発表日'};
 const COLORS=['#aecbfa','#f6aea9','#a8dab5','#d7aefb','#fdcf8c','#fdcfe8','#a1e4db','#e6e08a','#c5cae9','#bcaaa4','#ffccbc','#b3e5fc'];
 const $=s=>document.querySelector(s);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -80,7 +81,9 @@ const HOLIDAYS=('2026:0101,0112,0211,0223,0320,0429,0503,0504,0505,0506,0720,081
   '2027:0101,0111,0211,0223,0321,0322,0429,0503,0504,0505,0719,0811,0920,0923,1011,1103,1123').split(';')
   .flatMap(x=>{const[y,list]=x.split(':');return list.split(',').map(d=>y+'-'+d.slice(0,2)+'-'+d.slice(2))});
 // 締切日（日付: 表示する文字）
-const DUE={'2027-01-19':'卒論梗概\n提出日','2027-01-30':'修論本論\n提出日','2027-02-17':'修論梗概\n提出日','2027-02-18':'修論\n公聴会'};
+// 締め切り・発表日は予定表のデータ（type:'due'）から作る。who=学部/修士、note=予定名
+let DUE={}, GRAD={};
+function dues(){DUE={};GRAD={};data.events.filter(v=>v.type==='due').forEach(v=>{DUE[v.date]=(DUE[v.date]?DUE[v.date]+'\n':'')+v.note;if(v.who==='修士')GRAD[v.date]=true})}
 const dayClass=d=>HOLIDAYS.includes(d)||toDate(d).getDay()===0?'sun':toDate(d).getDay()===6?'sat':'';
 const md=s=>{const d=toDate(s);return (d.getMonth()+1)+'/'+d.getDate()};
 // 同じ内容かどうか（日付以外が同じ）
@@ -157,6 +160,7 @@ function warning(v){
 }
 
 function render(){
+  dues();
   document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===view?'on':'');
   $('#plus').hidden=$('#mic').hidden=view==='mem';
   header();
@@ -174,7 +178,7 @@ function header(){
   btn('次の週 ›',()=>shiftDays(7));
   const days=el('div','days');h.appendChild(days);
   for(let i=0;i<7;i++){
-    const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day '+(DUE[d].startsWith('修論')?'grad ':''):'')+dayClass(d),WD[toDate(d).getDay()]);
+    const d=addDays(first,i), b=el('button',(d===day?'on ':'')+(DUE[d]?'due-day '+(GRAD[d]?'grad ':''):'')+dayClass(d),WD[toDate(d).getDay()]);
     b.appendChild(el('b',null,toDate(d).getDate()));if(DUE[d])b.appendChild(el('small',null,DUE[d]));
     b.onclick=()=>{day=d;render()};days.appendChild(b);
   }
@@ -295,10 +299,10 @@ function calendar(main){
   area.onclick=e=>{if(e.target!==area||Date.now()<noClick)return;
     const s=Math.min(1380,Math.floor(((e.clientY-area.getBoundingClientRect().top)/PX+from)*2)*30);
     edit(null,{type:'book',date:week[column(e)],s,e:s+30})};
-  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due'+(DUE[d].startsWith('修論')?' grad':''));c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
+  week.forEach((d,i)=>{if(!DUE[d])return;const c=el('div','due'+(GRAD[d]?' grad':''));c.style.left=i*100/7+'%';c.style.width=100/7+'%';area.appendChild(c)});
   // 空き・不在：同じ内容が続く日は1つにまとめる（終日を下に敷く）
   const done=new Set();
-  shown.filter(v=>v.type!=='book').sort((a,b)=>(b.e-b.s)-(a.e-a.s)||a.date.localeCompare(b.date)).forEach(v=>{
+  shown.filter(v=>v.type==='away'||v.type==='free').sort((a,b)=>(b.e-b.s)-(a.e-a.s)||a.date.localeCompare(b.date)).forEach(v=>{
     if(done.has(v.id))return;
     const i=week.indexOf(v.date), cells=[v];done.add(v.id);
     for(let j=i+1;j<7;j++){const n=shown.find(x=>x.date===week[j]&&!done.has(x.id)&&same(x,v));if(!n)break;cells.push(n);done.add(n.id)}
@@ -329,6 +333,10 @@ function calendar(main){
 function list(main){
   const today=later(iso(new Date()),START);
   const books=data.events.filter(v=>v.type==='book'&&v.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.s-b.s);
+  const box=el('div','card');box.appendChild(el('b',null,'締め切り・発表日（押すと直せます）'));main.appendChild(box);
+  data.events.filter(v=>v.type==='due'&&v.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).forEach(v=>{
+    const c=el('div','card duecard'+(v.who==='修士'?' grad':''),jp(v.date)+'　'+v.note);c.onclick=()=>edit(v);box.appendChild(c)});
+  button(box,'＋ 追加','',()=>edit(null,{type:'due',date:day}));
   const none=data.members.filter(m=>!books.some(v=>v.who===m));
   if(none.length)main.appendChild(el('div','card','まだ予約がない人：'+none.join('、')));
   books.forEach(v=>{
@@ -360,6 +368,7 @@ function form(parent,v){
   const type=field(box,'種類',select(Object.entries(LABEL).filter(([k])=>k!=='free'||v.type==='free'),v.type||'book'));
   const names=[...new Set([...data.members,...(v.who?[v.who]:[])])];
   const who=field(box,'誰が対応してもらう？',select([['','選んでください'],...names.map(m=>[m,m])],v.who||''));
+  const grade=field(box,'区分',select([['学部','学部（黄色）'],['修士','修士（紫）']],v.type==='due'&&v.who?v.who:'学部'));
   const date=field(box,'日にち',input('date',v.date||day));
   const until=v.id?null:field(box,'いつまで（1日だけなら同じ日）',input('date',v.date2||v.date||day));
   if(until){let prev=date.value;date.addEventListener('input',()=>{if(until.value===prev||until.value<date.value)until.value=date.value;prev=date.value})}
@@ -370,14 +379,20 @@ function form(parent,v){
   const e=field(two,'終了',input('time',v.e!=null&&!allDay(v)?tv(v.e):''));
   const note=field(box,'内容（例：梗概1回目）',input('text',v.note||''));note.maxLength=100;
   const warn=el('div','warn');box.appendChild(warn);
-  const read=()=>({id:v.id||newId(),type:type.value,date:date.value,s:whole.checked&&type.value!=='book'?0:toMin(s.value),e:whole.checked&&type.value!=='book'?1440:toMin(e.value),who:type.value==='book'?who.value:'',note:note.value.trim()});
-  const check=()=>{who.parentNode.hidden=type.value!=='book';wl.hidden=type.value==='book';two.hidden=whole.checked&&type.value!=='book';const r=read();warn.textContent=r.s!=null&&r.e>r.s?warning(r):''};
+  const read=()=>{const t=type.value, full=t==='due'||(whole.checked&&t!=='book');
+    return {id:v.id||newId(),type:t,date:date.value,s:full?0:toMin(s.value),e:full?1440:toMin(e.value),who:t==='book'?who.value:t==='due'?grade.value:'',note:note.value.trim()}};
+  const check=()=>{const t=type.value, due=t==='due';
+    who.parentNode.hidden=t!=='book';grade.parentNode.hidden=!due;wl.hidden=t==='book'||due;two.hidden=due||(whole.checked&&t!=='book');
+    if(until)until.parentNode.hidden=due;
+    note.parentNode.firstChild.textContent=due?'予定名（例：卒論梗概 提出日、発表会）':'内容（例：梗概1回目）';
+    const r=read();warn.textContent=r.s!=null&&r.e>r.s?warning(r):''};
   box.oninput=box.onchange=check;check();
   return ()=>{
     const r=read();
     if(!r.date||r.s==null||r.e==null||r.e<=r.s){alert('日にちと時刻を確認してください（終了は開始より後）');return null}
+    if(r.type==='due'&&!r.note){alert('予定名を入れてください');return null}
     if(r.type==='book'&&!r.who){alert('誰の予約かを選んでください');return null}
-    const end=until&&until.value?until.value:r.date;
+    const end=r.type!=='due'&&until&&until.value?until.value:r.date;
     if(end<r.date||end>addDays(r.date,60)){alert('「いつまで」の日にちを確認してください（60日まで）');return null}
     const out=[];
     for(let d=r.date;d<=end;d=addDays(d,1))out.push({...r,id:d===r.date?r.id:newId(),date:d});
@@ -389,7 +404,7 @@ function edit(v,preset){
   const d=open(v?'予定を直す':'予定を追加'), read=form(d,v||preset);
   button(d,'保存','',()=>{const r=read();if(r){d.close();show(r[0].date);apply([],r)}});
   if(v)button(d,'削除','red',()=>{if(confirm('この予定を削除しますか？')){d.close();apply([v.id],[])}});
-  const all=v&&v.type!=='book'?run(v):[];
+  const all=v&&(v.type==='away'||v.type==='free')?run(v):[];
   if(all.length>1)button(d,md(all[0].date)+'〜'+md(all[all.length-1].date)+'をまとめて削除','red',()=>{if(confirm(all.length+'日分をすべて削除しますか？')){d.close();apply(all.map(x=>x.id),[])}});
   button(d,'閉じる','sub',()=>d.close());
 }
@@ -407,16 +422,16 @@ function confirmAI(res){
     const s=toMin(c.start), e=toMin(c.end==='24:00'?'23:59':c.end);
     if(c.action==='delete'){
       data.events.filter(v=>(!c.type||v.type===c.type)&&v.date===c.date&&(!c.who||v.who===c.who)&&(s==null||(v.s<(e||s+1)&&s<v.e))).forEach(v=>{
-        const l=el('label',null,' 削除：'+jp(v.date)+' '+span(v)+' '+(v.who||LABEL[v.type])), box=el('input');
+        const l=el('label',null,' 削除：'+jp(v.date)+' '+span(v)+' '+(v.type==='due'?v.note:v.who||LABEL[v.type])), box=el('input');
         box.type='checkbox';box.checked=true;box.style.width='auto';l.prepend(box);d.appendChild(l);
         rows.push(()=>box.checked?{remove:v.id}:{});
       });
       return;
     }
-    const whole=(c.type==='free'||c.type==='away')&&!c.start&&!c.end;
+    const whole=c.type==='due'||((c.type==='free'||c.type==='away')&&!c.start&&!c.end);
     const f=el('fieldset');d.appendChild(f);
     const l=el('label',null,' これを登録する'), use=el('input');use.type='checkbox';use.checked=true;use.style.width='auto';l.prepend(use);f.appendChild(l);
-    const read=form(f,{type:c.type==='away'?'away':'book',date:c.date,date2:c.date2,s:whole?0:s,e:whole?1440:e,who:c.who,note:c.note});
+    const read=form(f,{type:c.type==='away'||c.type==='due'?c.type:'book',date:c.date,date2:c.date2,s:whole?0:s,e:whole?1440:e,who:c.who,note:c.note});
     rows.push(()=>{if(!use.checked)return {};const r=read();return r?{add:r}:null});
   });
   if(!rows.length)d.appendChild(el('p',null,'予定が見つかりませんでした。日にちと時刻を入れて、もう一度お願いします。'));
@@ -429,7 +444,7 @@ function confirmAI(res){
 }
 function voice(){
   const d=open('話して予定を入れる');
-  ['例：先生は28日の13時から17時まで対応できません','例：寺田は28日の14時から30分、梗概を見てもらいます','例：中島は28日、寺田の後から16時まで','例：28日の寺田の予約を消して'].forEach(t=>d.appendChild(el('div',null,t)).style.fontSize='12px');
+  ['例：先生は28日の13時から17時まで対応できません','例：寺田は28日の14時から30分、梗概を見てもらいます','例：中島は28日、寺田の後から16時まで','例：28日の寺田の予約を消して','例：修士の発表会を2月20日に追加して'].forEach(t=>d.appendChild(el('div',null,t)).style.fontSize='12px');
   const state=el('p');d.appendChild(state);
   let rec=null, stream=null, closed=false;
   const stopMic=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null};
